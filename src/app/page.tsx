@@ -135,6 +135,9 @@ export default function Home() {
     return labelMap[status ?? "NOT_STARTED"] ?? "Not Started";
   };
 
+  const resolvedId = (vehicle?: VehicleItem) =>
+    vehicle?.id ?? vehicle?._id?.$oid ?? "";
+
   const stats = useMemo(
     () => [
       {
@@ -244,11 +247,7 @@ export default function Home() {
               </div>
             ) : null}
 
-            {filteredVehicles.length === 0 && !loading ? (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">
-                No vehicles.
-              </div>
-            ) : null}
+            
 
             <div className="flex flex-wrap gap-2">
               <button
@@ -277,6 +276,11 @@ export default function Home() {
                 </button>
               ))}
             </div>
+            {filteredVehicles.length === 0 && !loading ? (
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">
+                No vehicles.
+              </div>
+            ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               {filteredVehicles.map((vehicle, index) => (
@@ -442,6 +446,16 @@ export default function Home() {
                   </div>
                 </div>
               )}
+              {selected ? (
+                <div className="mt-5 flex gap-3">
+                  <Link
+                    href={`/vehicles/${resolvedId(selected)}/edit`}
+                    className="flex-1 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-center text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition hover:border-white/30 hover:bg-white/15"
+                  >
+                    Edit vehicle
+                  </Link>
+                </div>
+              ) : null}
             </div>
           </aside>
         </section>

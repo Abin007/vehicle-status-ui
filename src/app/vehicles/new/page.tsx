@@ -65,6 +65,41 @@ export default function NewVehiclePage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const validateForm = () => {
+    const requiredFields: Array<[string, string]> = [
+      ["First name", form.customer.firstName],
+      ["Last name", form.customer.lastName],
+      ["Phone number", form.customer.phoneNumber],
+      ["Email", form.customer.emailAddress],
+      ["Vehicle name", form.vehicleName],
+      ["Estimator", form.estimator],
+      ["Drop off", form.dropOff],
+      ["Promised date", form.promisedDate],
+      ["Repair start date", form.repairStartDate],
+      ["Repair complete date", form.repairCompleteDate],
+      ["Vehicle out date", form.vehicleOutDate],
+      ["Follow-up date", form.followUpDate],
+      ["Actual days", form.actualNoOfDays],
+      ["Remaining days", form.remainingNoOfDays],
+    ];
+
+    const missing = requiredFields.find(([, value]) => !value.trim());
+    if (missing) {
+      return `${missing[0]} is required.`;
+    }
+
+    const phoneDigits = form.customer.phoneNumber.replace(/\D/g, "");
+    if (!/^\d{10}$/.test(phoneDigits)) {
+      return "Phone number must be exactly 10 digits.";
+    }
+
+    if (!/^\S+@\S+\.\S+$/.test(form.customer.emailAddress)) {
+      return "Email address must be valid.";
+    }
+
+    return null;
+  };
+
   const updateCustomer = (field: keyof VehicleForm["customer"]) => {
     return (event: React.ChangeEvent<HTMLInputElement>) => {
       setForm((prev) => ({
@@ -95,6 +130,12 @@ export default function NewVehiclePage() {
     setSuccess(false);
 
     try {
+      const validationError = validateForm();
+      if (validationError) {
+        setError(validationError);
+        setSubmitting(false);
+        return;
+      }
       const payload = {
         ...form,
         actualNoOfDays: Number(form.actualNoOfDays),

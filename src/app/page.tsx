@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type ApiDate = string | null;
@@ -16,28 +17,31 @@ type VehicleItem = {
   vehicleName: string;
   estimator: string;
   dropOff?: ApiDate;
-  droppedOffConfirmed?: boolean;
   rental?: boolean;
   promisedDate?: ApiDate;
-  promisedDateConfirmed?: boolean;
   repairStartDate?: ApiDate;
   hasRepairStarted?: boolean;
   repairCompleteDate?: ApiDate;
   hasRepairCompleted?: boolean;
   vehicleOutDate?: ApiDate;
-  vehicleOutConfirmed?: boolean;
   followUpDate?: ApiDate;
   followUpCompleted?: boolean;
   actualNoOfDays?: number;
   remainingNoOfDays?: number;
   vehicleStatus?: string;
+  droppedOffConfirmed?: boolean;
+  promisedDateConfirmed?: boolean;
+  vehicleOutConfirmed?: boolean;
 };
+
+type StatusFilter = "ALL" | "NOT_STARTED" | "IN_PROGRESS" | "COMPLETE";
 
 export default function Home() {
   const [vehicles, setVehicles] = useState<VehicleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
   useEffect(() => {
     let isMounted = true;
@@ -74,8 +78,6 @@ export default function Home() {
     };
   }, []);
 
-  const selected = vehicles[selectedIndex];
-
   const formatDate = (value?: ApiDate) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -98,26 +100,77 @@ export default function Home() {
     </span>
   );
 
+  const statusChip = (status?: string) => {
+    const normalized = status ?? "NOT_STARTED";
+    const labelMap: Record<string, string> = {
+      NOT_STARTED: "Not Started",
+      IN_PROGRESS: "In Progress",
+      COMPLETE: "Complete",
+    };
+    const styles: Record<string, string> = {
+      NOT_STARTED: "border-white/20 bg-white/10 text-white/60",
+      IN_PROGRESS: "border-amber-400/30 bg-amber-400/15 text-amber-300",
+      COMPLETE: "border-emerald-400/30 bg-emerald-400/15 text-emerald-300",
+    };
+    const label = labelMap[normalized] ?? "Not Started";
+
+    return (
+      <span
+        className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-semibold leading-none ${
+          styles[normalized] ?? styles.NOT_STARTED
+        }`}
+      >
+        {label}
+      </span>
+    );
+  };
+
+  const statusLabel = (status?: string) => {
+    const labelMap: Record<string, string> = {
+      NOT_STARTED: "Not Started",
+      IN_PROGRESS: "In Progress",
+      COMPLETE: "Complete",
+    };
+
+    return labelMap[status ?? "NOT_STARTED"] ?? "Not Started";
+  };
+
   const stats = useMemo(
     () => [
       {
-        label: "Vehicles in progress",
-        value: `${vehicles.filter((v) => !v.hasRepairCompleted).length}`,
-        delta: "Repairs underway",
+        label: "Not started",
+        value: `${vehicles.filter((v) => v.vehicleStatus === "NOT_STARTED").length}`,
+        delta: "Awaiting work",
+        key: "NOT_STARTED" as const,
       },
       {
-        label: "Vehicles out",
-        value: `${vehicles.filter((v) => v.vehicleOutConfirmed).length}`,
-        delta: "Released to customers",
+        label: "In progress",
+        value: `${vehicles.filter((v) => v.vehicleStatus === "IN_PROGRESS").length}`,
+        delta: "Being repaired",
+        key: "IN_PROGRESS" as const,
       },
       {
-        label: "Rentals requested",
-        value: `${vehicles.filter((v) => v.rental).length}`,
-        delta: "Active rental needs",
+        label: "Complete",
+        value: `${vehicles.filter((v) => v.vehicleStatus === "COMPLETE").length}`,
+        delta: "Ready for pickup",
+        key: "COMPLETE" as const,
       },
     ],
     [vehicles]
   );
+
+  const filteredVehicles = useMemo(() => {
+    if (statusFilter === "ALL") return vehicles;
+    return vehicles.filter((v) => v.vehicleStatus === statusFilter);
+  }, [statusFilter, vehicles]);
+
+  useEffect(() => {
+    if (selectedIndex >= filteredVehicles.length) {
+      setSelectedIndex(0);
+    }
+  }, [filteredVehicles, selectedIndex]);
+
+  const selected = filteredVehicles[selectedIndex];
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#0b1016]">
@@ -142,17 +195,26 @@ export default function Home() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#0b1016] transition hover:bg-white/90">
+            <Link
+              href="/vehicles/new"
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#0b1016] transition hover:bg-white/90"
+            >
               Add vehicle
-            </button>
+            </Link>
           </div>
         </header>
 
         <section className="grid gap-4 md:grid-cols-3">
           {stats.map((stat) => (
-            <div
+            <button
               key={stat.label}
-              className="rounded-2xl border border-white/10 bg-white/5 p-4"
+              type="button"
+              onClick={() => setStatusFilter(stat.key)}
+              className={`rounded-2xl border p-4 text-left transition ${
+                statusFilter === stat.key
+                  ? "border-white/40 bg-white/15"
+                  : "border-white/10 bg-white/5 hover:border-white/25 hover:bg-white/10"
+              }`}
             >
               <div className="text-xs uppercase tracking-[0.2em] text-white/50">
                 {stat.label}
@@ -161,7 +223,7 @@ export default function Home() {
                 {stat.value}
               </div>
               <div className="mt-2 text-sm text-white/60">{stat.delta}</div>
-            </div>
+            </button>
           ))}
         </section>
 
@@ -182,14 +244,42 @@ export default function Home() {
               </div>
             ) : null}
 
-            {vehicles.length === 0 && !loading ? (
+            {filteredVehicles.length === 0 && !loading ? (
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">
-                No vehicles returned from the API.
+                No vehicles.
               </div>
             ) : null}
 
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setStatusFilter("ALL")}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] ${
+                  statusFilter === "ALL"
+                    ? "border-white/40 bg-white/15 text-white"
+                    : "border-white/15 bg-white/5 text-white/60 hover:border-white/30 hover:bg-white/10"
+                }`}
+              >
+                All
+              </button>
+              {stats.map((stat) => (
+                <button
+                  key={stat.key}
+                  type="button"
+                  onClick={() => setStatusFilter(stat.key)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] ${
+                    statusFilter === stat.key
+                      ? "border-white/40 bg-white/15 text-white"
+                      : "border-white/15 bg-white/5 text-white/60 hover:border-white/30 hover:bg-white/10"
+                  }`}
+                >
+                  {stat.label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
-              {vehicles.map((vehicle, index) => (
+              {filteredVehicles.map((vehicle, index) => (
                 <article
                   key={vehicle.id ?? vehicle._id?.$oid ?? index}
                   className={`group rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-white/25 hover:bg-white/10 ${
@@ -210,13 +300,7 @@ export default function Home() {
                         {vehicle.vehicleName}
                       </h3>
                     </div>
-                    <div className="mt-1">
-                      {statusPill(
-                        Boolean(vehicle.hasRepairCompleted),
-                        "Complete",
-                        "In Progress"
-                      )}
-                    </div>
+                    <div className="mt-1">{statusChip(vehicle.vehicleStatus)}</div>
                   </div>
                   <div className="mt-4 space-y-2 text-sm text-white/70">
                     <div>
@@ -272,7 +356,7 @@ export default function Home() {
                       Estimator: {selected.estimator}
                     </div>
                     <div className="text-sm text-white/60">
-                      Status: {selected.vehicleStatus ?? "—"}
+                      Status: {statusLabel(selected.vehicleStatus)}
                     </div>
                   </div>
 
@@ -309,7 +393,7 @@ export default function Home() {
                       {
                         label: "Vehicle out",
                         value: formatDate(selected.vehicleOutDate),
-                      status: Boolean(selected.vehicleOutConfirmed),
+                        status: Boolean(selected.vehicleOutConfirmed),
                         on: "Released",
                         off: "In shop",
                       },
@@ -358,14 +442,6 @@ export default function Home() {
                   </div>
                 </div>
               )}
-              <div className="mt-5 flex gap-3">
-                <button className="flex-1 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition hover:border-white/30 hover:bg-white/15">
-                  Edit request
-                </button>
-                <button className="flex-1 rounded-full bg-[#f0b44a] px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#0b1016] transition hover:bg-[#f0b44a]/90">
-                  Notify customer
-                </button>
-              </div>
             </div>
           </aside>
         </section>

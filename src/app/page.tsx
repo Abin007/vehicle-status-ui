@@ -1,103 +1,375 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type ApiDate = string | null;
+
+type VehicleItem = {
+  id?: string;
+  _id?: { $oid?: string };
+  customer: {
+    firstName: string;
+    lastName: string;
+    phoneNumber: string;
+    emailAddress: string;
+  };
+  vehicleName: string;
+  estimator: string;
+  dropOff?: ApiDate;
+  droppedOffConfirmed?: boolean;
+  rental?: boolean;
+  promisedDate?: ApiDate;
+  promisedDateConfirmed?: boolean;
+  repairStartDate?: ApiDate;
+  hasRepairStarted?: boolean;
+  repairCompleteDate?: ApiDate;
+  hasRepairCompleted?: boolean;
+  vehicleOutDate?: ApiDate;
+  vehicleOutConfirmed?: boolean;
+  followUpDate?: ApiDate;
+  followUpCompleted?: boolean;
+  actualNoOfDays?: number;
+  remainingNoOfDays?: number;
+  vehicleStatus?: string;
+};
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [vehicles, setVehicles] = useState<VehicleItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadVehicles() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await fetch("http://localhost:8080/vehicles/getAll");
+        if (!response.ok) {
+          throw new Error(`Request failed: ${response.status}`);
+        }
+        const data = (await response.json()) as VehicleItem[];
+        if (!isMounted) return;
+        setVehicles(Array.isArray(data) ? data : []);
+        setSelectedIndex(0);
+      } catch (err) {
+        if (!isMounted) return;
+        setError(
+          err instanceof Error ? err.message : "Failed to load vehicles."
+        );
+        setVehicles([]);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadVehicles();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const selected = vehicles[selectedIndex];
+
+  const formatDate = (value?: ApiDate) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "2-digit",
+      year: "numeric",
+    });
+  };
+
+  const statusPill = (active: boolean, onLabel: string, offLabel: string) => (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-semibold leading-none ${
+        active
+          ? "border-emerald-400/30 bg-emerald-400/15 text-emerald-300"
+          : "border-white/20 bg-white/10 text-white/60"
+      }`}
+    >
+      {active ? onLabel : offLabel}
+    </span>
+  );
+
+  const stats = useMemo(
+    () => [
+      {
+        label: "Vehicles in progress",
+        value: `${vehicles.filter((v) => !v.hasRepairCompleted).length}`,
+        delta: "Repairs underway",
+      },
+      {
+        label: "Vehicles out",
+        value: `${vehicles.filter((v) => v.vehicleOutConfirmed).length}`,
+        delta: "Released to customers",
+      },
+      {
+        label: "Rentals requested",
+        value: `${vehicles.filter((v) => v.rental).length}`,
+        delta: "Active rental needs",
+      },
+    ],
+    [vehicles]
+  );
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#0b1016]">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-40 top-[-30%] h-[420px] w-[420px] rounded-full bg-[#2fd3c2]/20 blur-[120px]" />
+        <div className="absolute right-[-10%] top-20 h-[520px] w-[520px] rounded-full bg-[#f0b44a]/20 blur-[140px]" />
+        <div className="absolute bottom-[-35%] left-[35%] h-[480px] w-[480px] rounded-full bg-[#5b7cff]/20 blur-[160px]" />
+      </div>
+
+      <div className="relative mx-auto flex min-h-screen max-w-6xl flex-col gap-8 px-6 py-10 md:px-10">
+        <header className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-white/70">
+              Elite AutoWerks
+            </div>
+            <h1 className="text-3xl font-semibold tracking-[-0.04em] text-white md:text-4xl">
+              Vehicle Status Dashboard
+            </h1>
+            <p className="max-w-xl text-sm text-white/60 md:text-base">
+              Quick overview of vehicles and a full detail panel for the selected
+              record.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#0b1016] transition hover:bg-white/90">
+              Add vehicle
+            </button>
+          </div>
+        </header>
+
+        <section className="grid gap-4 md:grid-cols-3">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-white/10 bg-white/5 p-4"
+            >
+              <div className="text-xs uppercase tracking-[0.2em] text-white/50">
+                {stat.label}
+              </div>
+              <div className="mt-3 text-2xl font-semibold text-white">
+                {stat.value}
+              </div>
+              <div className="mt-2 text-sm text-white/60">{stat.delta}</div>
+            </div>
+          ))}
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-white">
+                Vehicle summary
+              </h2>
+              <div className="text-xs text-white/50">
+                {loading ? "Loading data..." : "Latest data loaded"}
+              </div>
+            </div>
+
+            {error ? (
+              <div className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">
+                {error}
+              </div>
+            ) : null}
+
+            {vehicles.length === 0 && !loading ? (
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">
+                No vehicles returned from the API.
+              </div>
+            ) : null}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {vehicles.map((vehicle, index) => (
+                <article
+                  key={vehicle.id ?? vehicle._id?.$oid ?? index}
+                  className={`group rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-white/25 hover:bg-white/10 ${
+                    index === selectedIndex ? "ring-1 ring-white/30" : ""
+                  }`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedIndex(index)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      setSelectedIndex(index);
+                    }
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">
+                        {vehicle.vehicleName}
+                      </h3>
+                    </div>
+                    <div className="mt-1">
+                      {statusPill(
+                        Boolean(vehicle.hasRepairCompleted),
+                        "Complete",
+                        "In Progress"
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-4 space-y-2 text-sm text-white/70">
+                    <div>
+                      <div className="text-xs text-white/40">Customer</div>
+                      <div className="font-medium text-white">
+                        {vehicle.customer.firstName} {vehicle.customer.lastName}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-white/40">Estimator</div>
+                      <div className="font-medium text-white">
+                        {vehicle.estimator}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <aside className="space-y-4">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <h4 className="text-sm font-semibold text-white">Detailed view</h4>
+              {!selected ? (
+                <div className="mt-4 text-sm text-white/60">
+                  Select a vehicle to see details.
+                </div>
+              ) : (
+                <div className="mt-4 space-y-4 text-sm text-white/70">
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-white/50">
+                      Customer
+                    </div>
+                    <div className="mt-2 text-base font-semibold text-white">
+                      {selected.customer.firstName} {selected.customer.lastName}
+                    </div>
+                    <div className="mt-2 text-sm text-white/60">
+                      {selected.customer.phoneNumber}
+                    </div>
+                    <div className="text-sm text-white/60">
+                      {selected.customer.emailAddress}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-white/50">
+                      Vehicle
+                    </div>
+                    <div className="mt-2 text-base font-semibold text-white">
+                      {selected.vehicleName}
+                    </div>
+                    <div className="mt-2 text-sm text-white/60">
+                      Estimator: {selected.estimator}
+                    </div>
+                    <div className="text-sm text-white/60">
+                      Status: {selected.vehicleStatus ?? "—"}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3">
+                    {[
+                      {
+                        label: "Drop off",
+                        value: formatDate(selected.dropOff),
+                        status: Boolean(selected.droppedOffConfirmed),
+                        on: "Dropped",
+                        off: "Not dropped",
+                      },
+                      {
+                        label: "Promised date",
+                        value: formatDate(selected.promisedDate),
+                        status: Boolean(selected.promisedDateConfirmed),
+                        on: "Confirmed",
+                        off: "Pending",
+                      },
+                      {
+                        label: "Repair start",
+                        value: formatDate(selected.repairStartDate),
+                        status: Boolean(selected.hasRepairStarted),
+                        on: "Started",
+                        off: "Not started",
+                      },
+                      {
+                        label: "Repair complete",
+                        value: formatDate(selected.repairCompleteDate),
+                        status: Boolean(selected.hasRepairCompleted),
+                        on: "Completed",
+                        off: "Not complete",
+                      },
+                      {
+                        label: "Vehicle out",
+                        value: formatDate(selected.vehicleOutDate),
+                      status: Boolean(selected.vehicleOutConfirmed),
+                        on: "Released",
+                        off: "In shop",
+                      },
+                      {
+                        label: "Follow up",
+                        value: formatDate(selected.followUpDate),
+                        status: Boolean(selected.followUpCompleted),
+                        on: "Completed",
+                        off: "Pending",
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.label}
+                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2"
+                      >
+                        <div className="flex items-center justify-between text-xs text-white/50">
+                          <span>{row.label}</span>
+                          {statusPill(row.status, row.on, row.off)}
+                        </div>
+                        <div className="mt-2 text-sm font-semibold text-white">
+                          {row.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                      <div className="text-xs text-white/40">Actual days</div>
+                      <div className="text-sm font-semibold text-white">
+                        {selected.actualNoOfDays ?? "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                      <div className="text-xs text-white/40">Remaining days</div>
+                      <div className="text-sm font-semibold text-white">
+                        {selected.remainingNoOfDays ?? "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                      <div className="text-xs text-white/40">Rental requested</div>
+                      <div className="text-sm font-semibold text-white">
+                        {selected.rental ? "Yes" : "No"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="mt-5 flex gap-3">
+                <button className="flex-1 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition hover:border-white/30 hover:bg-white/15">
+                  Edit request
+                </button>
+                <button className="flex-1 rounded-full bg-[#f0b44a] px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#0b1016] transition hover:bg-[#f0b44a]/90">
+                  Notify customer
+                </button>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>
     </div>
   );
 }

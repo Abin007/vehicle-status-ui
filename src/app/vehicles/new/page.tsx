@@ -23,8 +23,6 @@ type VehicleForm = {
   vehicleOutDate: string;
   followUpDate: string;
   followUpCompleted: boolean;
-  actualNoOfDays: string;
-  remainingNoOfDays: string;
   vehicleStatus: string;
   droppedOffConfirmed: boolean;
   promisedDateConfirmed: boolean;
@@ -45,13 +43,11 @@ const initialForm: VehicleForm = {
   promisedDate: "2026-02-18",
   repairStartDate: "2026-02-13",
   hasRepairStarted: true,
-  repairCompleteDate: "2026-02-17",
+  repairCompleteDate: "2026-02-18",
   hasRepairCompleted: false,
-  vehicleOutDate: "2026-02-20",
+  vehicleOutDate: "2026-02-18",
   followUpDate: "2026-02-27",
   followUpCompleted: false,
-  actualNoOfDays: "4",
-  remainingNoOfDays: "3",
   vehicleStatus: "NOT_STARTED",
   droppedOffConfirmed: true,
   promisedDateConfirmed: true,
@@ -64,6 +60,54 @@ export default function NewVehiclePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  const validateForm = () => {
+    const requiredFields: Array<[string, string]> = [
+      ["First name", form.customer.firstName],
+      ["Last name", form.customer.lastName],
+      ["Phone number", form.customer.phoneNumber],
+      ["Email", form.customer.emailAddress],
+      ["Vehicle name", form.vehicleName],
+      ["Estimator", form.estimator],
+      ["Drop off", form.dropOff],
+      ["Promised date", form.promisedDate],
+      ["Repair start date", form.repairStartDate],
+      ["Repair complete date", form.repairCompleteDate],
+      ["Vehicle out date", form.vehicleOutDate],
+      ["Follow-up date", form.followUpDate],
+    ];
+
+    const missing = requiredFields.find(([, value]) => !value.trim());
+    if (missing) {
+      return `${missing[0]} is required.`;
+    }
+
+    const phoneDigits = form.customer.phoneNumber.replace(/\D/g, "");
+    if (!/^\d{10}$/.test(phoneDigits)) {
+      return "Phone number must be exactly 10 digits.";
+    }
+
+    if (!/^\S+@\S+\.\S+$/.test(form.customer.emailAddress)) {
+      return "Email address must be valid.";
+    }
+
+    const dateChecks: Array<[string, string]> = [
+      ["Promised date", form.promisedDate],
+      ["Repair start date", form.repairStartDate],
+      ["Repair complete date", form.repairCompleteDate],
+      ["Vehicle out date", form.vehicleOutDate],
+      ["Follow-up date", form.followUpDate],
+    ];
+    const invalidDate = dateChecks.find(([, value]) => value < form.dropOff);
+    if (invalidDate) {
+      return `Drop off date must be less than or equal to ${invalidDate[0].toLowerCase()}.`;
+    }
+    if (form.promisedDate < form.repairStartDate) {
+      return "Promised date must be greater than or equal to repair start date.";
+    }
+
+    return null;
+  };
 
   const updateCustomer = (field: keyof VehicleForm["customer"]) => {
     return (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -85,6 +129,12 @@ export default function NewVehiclePage() {
       setForm((prev) => ({
         ...prev,
         [field]: nextValue,
+        ...(field === "promisedDate"
+          ? {
+              repairCompleteDate: String(nextValue),
+              vehicleOutDate: String(nextValue),
+            }
+          : {}),
       }));
     };
 
@@ -95,10 +145,14 @@ export default function NewVehiclePage() {
     setSuccess(false);
 
     try {
+      const validationError = validateForm();
+      if (validationError) {
+        setError(validationError);
+        setSubmitting(false);
+        return;
+      }
       const payload = {
         ...form,
-        actualNoOfDays: Number(form.actualNoOfDays),
-        remainingNoOfDays: Number(form.remainingNoOfDays),
       };
 
       const response = await fetch("http://localhost:8080/vehicles/add", {
@@ -338,29 +392,6 @@ export default function NewVehiclePage() {
                 />
                 Follow up completed
               </label>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <label className="block text-sm text-white/70">
-                  Actual days
-                  <input
-                    type="number"
-                    min="0"
-                    className="mt-2 w-full rounded-xl border border-white/10 bg-[#0f1620] px-3 py-2 text-white"
-                    value={form.actualNoOfDays}
-                    onChange={updateField("actualNoOfDays")}
-                  />
-                </label>
-                <label className="block text-sm text-white/70">
-                  Remaining days
-                  <input
-                    type="number"
-                    min="0"
-                    className="mt-2 w-full rounded-xl border border-white/10 bg-[#0f1620] px-3 py-2 text-white"
-                    value={form.remainingNoOfDays}
-                    onChange={updateField("remainingNoOfDays")}
-                  />
-                </label>
-              </div>
 
               {error ? (
                 <div className="rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
